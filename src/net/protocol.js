@@ -11,6 +11,11 @@ export const CLIENT_UPDATE_CLOSE_CODE = 4006;
 export const MAX_CLIENT_MESSAGE_BYTES = 2 * 1024;
 export const MAX_CLIENT_MESSAGES_PER_SECOND = 120;
 export const MAX_CLIENT_MESSAGE_BURST = 180;
+export const MAX_CLIENT_INPUTS_PER_SECOND = 120;
+// Race input is expected at 60 Hz. A larger, separate burst absorbs packets
+// queued while the server event loop is briefly busy without weakening the
+// lower-volume Lobby/Room command budget.
+export const MAX_CLIENT_INPUT_BURST = 360;
 export const MAX_CLIENT_BYTES_PER_SECOND = 64 * 1024;
 export const MAX_CLIENT_BYTE_BURST = 128 * 1024;
 export const CHAT_SEND_INTERVAL_MS = 3_000;

@@ -13,7 +13,7 @@ import {
   snapshotBackpressureThreshold,
 } from '../server/websocket-game-server.js';
 import { CLIENT_UPDATE_CLOSE_CODE, PROTOCOL_VERSION } from '../src/net/protocol.js';
-import { decodeSnapshotPacket } from '../src/net/binary-race-codec.js';
+import { decodeSnapshotPacket, encodeInputPacket } from '../src/net/binary-race-codec.js';
 
 const PROJECT_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const wsModule = await import('ws').catch(() => null);
@@ -842,6 +842,75 @@ test('WebSocket message limiting allows its burst budget and closes sustained ex
     const error = await client.next(message => message.type === 'error' && message.code === 'rate_limited');
     assert.equal(error.message, 'Message rate limit exceeded.');
     assert.deepEqual(await closed, { code: 1008, reason: 'Rate limit exceeded' });
+  } finally {
+    await client?.close();
+    await server.shutdown();
+  }
+});
+
+test('race inputs use a separate burst budget from Lobby and Room commands', {
+  skip: wsModule ? false : 'ws dependency is not installed in this workspace',
+}, async () => {
+  const { WebSocket } = wsModule;
+  const server = await createGameServer({
+    root: PROJECT_ROOT,
+    logger: { info() {}, warn() {}, error() {} },
+    webSocketOptions: {
+      messageRatePerSecond: 0,
+      messageBurst: 1,
+      inputRatePerSecond: 0,
+      inputBurst: 3,
+    },
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const port = server.address().port;
+  const origin = `http://127.0.0.1:${port}`;
+  const url = `ws://127.0.0.1:${port}/ws`;
+  let client;
+  try {
+    client = await connectClient(WebSocket, url, origin);
+    for (let seq = 1; seq <= 3; seq++) {
+      client.socket.send(encodeInputPacket({
+        wireRaceId: 1,
+        seq,
+        useItemSeq: 0,
+        throttle: 1,
+        brake: 0,
+        steer: 0,
+        drift: false,
+        lookBack: false,
+      }));
+    }
+    client.send({ type: 'ping', clientTime: 7 });
+    const pong = await client.next(message => message.type === 'pong' && message.clientTime === 7);
+    assert.equal(pong.clientTime, 7);
+
+    const mark = client.mark();
+    const closed = new Promise(resolve => client.socket.once('close', (code, reason) => resolve({
+      code,
+      reason: reason.toString(),
+    })));
+    client.socket.send(encodeInputPacket({
+      wireRaceId: 1,
+      seq: 4,
+      useItemSeq: 0,
+      throttle: 1,
+      brake: 0,
+      steer: 0,
+      drift: false,
+      lookBack: false,
+    }));
+    const error = await client.next(
+      message => message.type === 'error' && message.code === 'rate_limited',
+      mark,
+    );
+    assert.equal(error.message, 'Message rate limit exceeded.');
+    assert.deepEqual(await closed, { code: 1008, reason: 'Rate limit exceeded' });
+    assert.equal(server.runtimeMetrics.snapshot().websocket.inputRateLimited, 1);
+    assert.equal(server.runtimeMetrics.snapshot().websocket.messageRateLimited, 0);
   } finally {
     await client?.close();
     await server.shutdown();

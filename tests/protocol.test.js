@@ -8,6 +8,8 @@ import {
   ERROR_CODES,
   MAX_CLIENT_BYTES_PER_SECOND,
   MAX_CLIENT_BYTE_BURST,
+  MAX_CLIENT_INPUT_BURST,
+  MAX_CLIENT_INPUTS_PER_SECOND,
   MAX_CLIENT_MESSAGE_BYTES,
   MAX_CHAT_MESSAGE_LENGTH,
   PROTOCOL_VERSION,
@@ -43,6 +45,8 @@ test('protocol v5 exports Lobby, Room, progression, loading ACK, and matchmaking
   assert.equal(ROOM_TYPES.PUBLIC, 'public');
   assert.equal(ROOM_TYPES.PRIVATE, 'private');
   assert.equal(MAX_CLIENT_MESSAGE_BYTES, 2 * 1024);
+  assert.equal(MAX_CLIENT_INPUTS_PER_SECOND, 120);
+  assert.equal(MAX_CLIENT_INPUT_BURST, 360);
   assert.equal(MAX_CLIENT_BYTES_PER_SECOND, 64 * 1024);
   assert.equal(MAX_CLIENT_BYTE_BURST, 128 * 1024);
   assert.equal(CHAT_SEND_INTERVAL_MS, 3_000);

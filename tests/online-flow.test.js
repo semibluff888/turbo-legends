@@ -92,6 +92,7 @@ test('business-rule errors preserve a healthy connection indicator', () => {
   assert.equal(isOnlineConnectionError({ code: 'character_taken' }), false);
   assert.equal(isOnlineConnectionError({ code: 'not_ready' }), false);
   assert.equal(isOnlineConnectionError({ code: 'socket_error' }), true);
+  assert.equal(isOnlineConnectionError({ code: 'rate_limited' }), true);
   assert.equal(isOnlineConnectionError({ code: 'protocol_mismatch' }), true);
   assert.equal(isOnlineConnectionError({ code: 'client_update_required' }), true);
   assert.equal(isTerminalOnlineProtocolError({ code: 'client_update_required' }), true);
@@ -115,6 +116,10 @@ test('stable protocol codes drive Lobby and Room error copy', () => {
   assert.equal(
     onlineErrorMessage({ code: 'client_update_required' }),
     'The game was updated. Refresh the page to continue.',
+  );
+  assert.equal(
+    onlineErrorMessage({ code: 'rate_limited', message: 'Message rate limit exceeded.' }),
+    'Too many requests. Please wait and try again.',
   );
   assert.equal(onlineErrorMessage({ code: 'future_error', message: 'Future failure.' }), 'Future failure.');
 });

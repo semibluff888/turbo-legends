@@ -482,9 +482,11 @@ settlement failures retry after 2 and 10 seconds before reporting a final error.
 - Upgrade requests must target `/ws`, include an allowed browser Origin, and
   carry a valid guest session cookie; otherwise the upgrade receives HTTP 401.
   Same-origin HTTP/HTTPS is accepted; `ALLOWED_ORIGINS` adds explicit origins.
-- Client frames are limited to 2 KiB and use per-connection message and byte
-  token buckets: 120 messages/second with a burst of 180, plus 64 KiB/second
-  with a 128 KiB burst.
+- Client frames are limited to 2 KiB and use per-connection token buckets.
+  Lobby/Room commands allow 120 messages/second with a burst of 180. Binary
+  race inputs use a separate 120 inputs/second budget with a burst of 360 so a
+  short event-loop stall cannot turn queued 60 Hz controls into a false command
+  flood. All frames also share 64 KiB/second with a 128 KiB burst.
 - Create/join/quick-match/resume attempts are limited to 20 per IP per minute
   by default. Wrong private-room passwords consume the same budget.
 - Binary client frames are accepted only when they are valid fixed 28-byte v5

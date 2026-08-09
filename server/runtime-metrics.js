@@ -88,6 +88,11 @@ export class RuntimeMetrics {
         queueRejected: 0,
         scryptCompleted: 0,
       },
+      websocket: {
+        messageRateLimited: 0,
+        inputRateLimited: 0,
+        byteRateLimited: 0,
+      },
       codec: {
         snapshotEncoded: 0,
         inputDecoded: 0,
@@ -266,6 +271,7 @@ export class RuntimeMetrics {
         ...this.counters.auth,
         scryptDurationMs: summarizeSamples(this.samples.scryptDurationMs, at),
       },
+      websocket: { ...this.counters.websocket },
       codec: {
         ...this.counters.codec,
         snapshotEncodeDurationMs: summarizeSamples(this.samples.snapshotEncodeDurationMs, at),

@@ -3014,10 +3014,7 @@ export class OnlineScreens {
     }
     const node = this.roots[screen]?.querySelector('[data-online-error]');
     if (!node) return;
-    const errors = this.copy.online.errors;
-    const code = typeof message === 'string' ? message : message?.code;
-    const fallback = typeof message === 'string' ? message : message?.message;
-    node.textContent = String(errors[code] || fallback || errors.generic);
+    node.textContent = this._errorText(message);
     node.hidden = false;
   }
 

@@ -48,6 +48,28 @@ test('room chat timestamps and localized rate-limit copy are ready for the messa
   assert.equal(getUiCopy('zh-CN').online.room.chatRateLimited, '发送消息过快，请稍后再试');
 });
 
+test('results localize protocol errors instead of exposing server-authored prose', () => {
+  const errorNode = { textContent: '', hidden: true };
+  const screen = Object.assign(Object.create(OnlineScreens.prototype), {
+    copy: getUiCopy('zh-CN'),
+    roots: {
+      results: {
+        querySelector(selector) {
+          return selector === '[data-online-error]' ? errorNode : null;
+        },
+      },
+    },
+  });
+
+  screen.showError({
+    code: 'rate_limited',
+    message: 'Message rate limit exceeded.',
+  }, 'results');
+
+  assert.equal(errorNode.textContent, getUiCopy('zh-CN').online.errors.RATE_LIMITED);
+  assert.equal(errorNode.hidden, false);
+});
+
 test('room status and chat are stacked below the racer list with chat anchored last', () => {
   assert.match(
     onlineScreensSource,

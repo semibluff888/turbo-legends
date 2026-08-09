@@ -20,6 +20,7 @@ test('runtime metrics retain aggregate counters and rolling percentiles without 
     metrics.increment('snapshot', 'backpressureSkipped');
     metrics.increment('lobby', 'broadcasts');
     metrics.increment('auth', 'attempts');
+    metrics.increment('websocket', 'inputRateLimited');
     metrics.recordScrypt(12);
     metrics.recordSnapshotEncoding({ bytes: 1_173, durationMs: 0.4 });
     metrics.recordInputDecode(0.08);
@@ -41,6 +42,9 @@ test('runtime metrics retain aggregate counters and rolling percentiles without 
     assert.equal(snapshot.snapshot.bytes, 200);
     assert.equal(snapshot.backpressure.snapshotSkipped, 1);
     assert.equal(snapshot.auth.scryptDurationMs.p95, 12);
+    assert.equal(snapshot.websocket.messageRateLimited, 0);
+    assert.equal(snapshot.websocket.inputRateLimited, 1);
+    assert.equal(snapshot.websocket.byteRateLimited, 0);
     assert.equal(snapshot.codec.snapshotEncoded, 1);
     assert.equal(snapshot.codec.inputDecoded, 1);
     assert.equal(snapshot.codec.errors, 1);

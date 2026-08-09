@@ -14,6 +14,7 @@ const CONNECTION_ERROR_CODES = new Set([
   'protocol_mismatch',
   'protocol_error',
   'input_codec_error',
+  ERROR_CODES.RATE_LIMITED,
   ERROR_CODES.CLIENT_UPDATE_REQUIRED,
   ERROR_CODES.UNSUPPORTED_VERSION,
 ]);
@@ -37,6 +38,7 @@ const ERROR_COPY = Object.freeze({
   [ERROR_CODES.NOT_READY]: 'Every connected racer must be ready.',
   [ERROR_CODES.NOT_ENOUGH_PLAYERS]: 'At least two racers are required to start.',
   [ERROR_CODES.SESSION_EXPIRED]: 'The reconnect window expired. Join the room again.',
+  [ERROR_CODES.RATE_LIMITED]: 'Too many requests. Please wait and try again.',
   [ERROR_CODES.CLIENT_UPDATE_REQUIRED]: 'The game was updated. Refresh the page to continue.',
 });
 

@@ -623,6 +623,12 @@ function finishLocalRoomReconnect({ restoreFocus = true } = {}) {
   return true;
 }
 
+function clearRecoveredOnlineConnectionError() {
+  if (!pendingOnlineError?.context?.connectionError) return false;
+  pendingOnlineError = null;
+  return true;
+}
+
 function returnToLobbyAfterReconnectFailure() {
   if (!reconnectFailurePending) return;
   reconnectFailurePending = false;
@@ -677,6 +683,7 @@ function wireOnlineClient() {
     }
   });
   onlineClient.on('room_state', (message) => {
+    clearRecoveredOnlineConnectionError();
     finishLocalRoomReconnect();
     showOnlineRoom(message, {
       preservePanel: (mode === 'settings' || mode === 'help') && panelReturn === 'online-room',
@@ -727,6 +734,7 @@ function wireOnlineClient() {
     if (race?.session.kind !== 'online'
       || race.session.raceId !== message?.raceId
       || !Array.isArray(message?.karts)) return;
+    clearRecoveredOnlineConnectionError();
     race.hasAuthoritativeSnapshot = true;
     activateOnlineRaceIfReady(race);
   });

@@ -70,6 +70,10 @@ test('Room reconnects use a blocking overlay and defer Lobby navigation until co
   );
   assert.match(
     source,
+    /function clearRecoveredOnlineConnectionError[\s\S]*pendingOnlineError = null;[\s\S]*onlineClient\.on\('room_state',[\s\S]*clearRecoveredOnlineConnectionError\(\)/,
+  );
+  assert.match(
+    source,
     /function presentRoomReconnectFailure[\s\S]*buttonLabel: appCopy\.online\.alerts\.returnLobby[\s\S]*onConfirm: returnToLobbyAfterReconnectFailure/,
   );
   assert.match(

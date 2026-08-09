@@ -7,6 +7,8 @@ import {
   CLIENT_MESSAGE_TYPES,
   CLIENT_UPDATE_CLOSE_CODE,
   ERROR_CODES,
+  MAX_CLIENT_INPUT_BURST,
+  MAX_CLIENT_INPUTS_PER_SECOND,
   MAX_CLIENT_MESSAGE_BURST,
   MAX_CLIENT_MESSAGE_BYTES,
   MAX_CLIENT_MESSAGES_PER_SECOND,
@@ -130,6 +132,8 @@ export function attachGameWebSocket(httpServer, {
   authAttemptWindowMs = 60_000,
   messageRatePerSecond = MAX_CLIENT_MESSAGES_PER_SECOND,
   messageBurst = MAX_CLIENT_MESSAGE_BURST,
+  inputRatePerSecond = MAX_CLIENT_INPUTS_PER_SECOND,
+  inputBurst = MAX_CLIENT_INPUT_BURST,
   byteRatePerSecond = MAX_CLIENT_BYTES_PER_SECOND,
   byteBurst = MAX_CLIENT_BYTE_BURST,
   trustProxy = process.env.TRUST_PROXY === 'true',
@@ -351,7 +355,7 @@ export function attachGameWebSocket(httpServer, {
   }
 
   function consumeMessageBudget(session) {
-    const now = Date.now();
+    const now = performance.now();
     const elapsed = Math.max(0, now - session.messageBudgetUpdatedAt);
     session.messageBudgetUpdatedAt = now;
     session.messageTokens = Math.min(
@@ -363,8 +367,21 @@ export function attachGameWebSocket(httpServer, {
     return true;
   }
 
+  function consumeInputBudget(session) {
+    const now = performance.now();
+    const elapsed = Math.max(0, now - session.inputBudgetUpdatedAt);
+    session.inputBudgetUpdatedAt = now;
+    session.inputTokens = Math.min(
+      inputBurst,
+      session.inputTokens + elapsed * inputRatePerSecond / 1000,
+    );
+    if (session.inputTokens < 1) return false;
+    session.inputTokens -= 1;
+    return true;
+  }
+
   function consumeByteBudget(session, bytes) {
-    const now = Date.now();
+    const now = performance.now();
     const elapsed = Math.max(0, now - session.byteBudgetUpdatedAt);
     session.byteBudgetUpdatedAt = now;
     session.byteTokens = Math.min(
@@ -614,6 +631,7 @@ export function attachGameWebSocket(httpServer, {
   }
 
   function onConnection(socket, request) {
+    const budgetStartedAt = performance.now();
     const session = {
       socket,
       connectionId: connectionId(),
@@ -624,9 +642,11 @@ export function attachGameWebSocket(httpServer, {
       inLobby: false,
       indexedRoomCode: null,
       alive: true,
-      messageBudgetUpdatedAt: Date.now(),
+      messageBudgetUpdatedAt: budgetStartedAt,
       messageTokens: messageBurst,
-      byteBudgetUpdatedAt: Date.now(),
+      inputBudgetUpdatedAt: budgetStartedAt,
+      inputTokens: inputBurst,
+      byteBudgetUpdatedAt: budgetStartedAt,
       byteTokens: byteBurst,
     };
     sessions.add(session);
@@ -649,7 +669,16 @@ export function attachGameWebSocket(httpServer, {
         socket.close(1009, 'Message too large');
         return;
       }
-      if (!consumeMessageBudget(session) || !consumeByteBudget(session, messageBytes)) {
+      const rateLimitKind = !consumeByteBudget(session, messageBytes)
+        ? 'byte'
+        : isBinary
+          ? (consumeInputBudget(session) ? null : 'input')
+          : (consumeMessageBudget(session) ? null : 'message');
+      if (rateLimitKind) {
+        const metricName = rateLimitKind === 'byte'
+          ? 'byteRateLimited'
+          : rateLimitKind === 'input' ? 'inputRateLimited' : 'messageRateLimited';
+        metrics?.increment('websocket', metricName);
         sendError(session, new GameError(ERROR_CODES.RATE_LIMITED, 'Message rate limit exceeded.'));
         socket.close(1008, 'Rate limit exceeded');
         return;
