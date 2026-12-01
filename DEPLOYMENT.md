@@ -1,5 +1,8 @@
 # Docker 部署说明
 
+> 本文是 Docker 方式（race2.8201128.xyz 使用）。不用 Docker、直接用 Node + systemd + Nginx 的方式
+> （race.8201128.xyz 使用）见 [`deploy/README.md`](deploy/README.md)。
+
 本项目由同一个 Node.js 进程提供网页、`/ws` WebSocket 联机服务、游客资料 API、
 `/api/stats` 公开统计和 `/healthz` 健康检查。多人用户资料保存在 SQLite 中。默认 Docker Compose 配置会将 VPS 的 TCP `8888`
 端口映射到容器内的 `5173` 端口。

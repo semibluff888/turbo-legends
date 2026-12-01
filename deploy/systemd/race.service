@@ -1,0 +1,92 @@
+# =============================================================================
+#  race.service —— Turbo Legends 赛车 Node 服务（网页静态资源 + HTTP API + /ws WebSocket 同一个端口）
+#
+#  安装：
+#    sudo cp race.service /etc/systemd/system/
+#    sudo systemctl daemon-reload
+#    sudo systemctl enable --now race       # enable = 开机自启，--now = 立刻启动
+#
+#  常用命令：
+#    systemctl status race                   # 运行状态、最近几行日志
+#    journalctl -u race -f                   # 实时看日志（Ctrl+C 退出）
+#    journalctl -u race --since "1 hour ago"
+#    sudo systemctl restart race             # 重启（git push 发布时 post-receive 钩子会自动执行）
+#
+#  目录约定（和 deploy/README.md 一致）：
+#    /opt/race/app           代码（git push 后由钩子检出），root 所有，服务只读
+#    /var/lib/race           数据库 users.sqlite，race 用户可写（由下面的 StateDirectory 自动创建）
+#    /etc/race/race.env      ADMIN_KEY 等密钥，root:race 0640，不进 git
+# =============================================================================
+
+[Unit]
+Description=Turbo Legends kart racer (Node + WebSocket)
+# 等网络就绪再启动
+After=network.target
+
+[Service]
+Type=simple
+# 用专门的低权限用户运行，不用 root：程序被攻破也碰不到系统其他东西
+User=race
+Group=race
+WorkingDirectory=/opt/race/app
+ExecStart=/usr/bin/node server.mjs
+
+# 固定配置写在这里，取值和根目录 compose.yaml 保持一致；密钥放在单独的文件里（不进 git）。
+# 同一个变量两边都写时，EnvironmentFile 里的值优先。
+Environment=NODE_ENV=production
+# 只监听本机回环地址：外网进不来，只能经过 Nginx（443）转发
+Environment=HOST=127.0.0.1
+Environment=PORT=5173
+Environment=USER_DB_PATH=/var/lib/race/users.sqlite
+# Nginx 会把访客真实 IP 写进 X-Forwarded-For、把 https 写进 X-Forwarded-Proto。
+# 打开 TRUST_PROXY 后，限流和统计按真实 IP 计算，登录 Cookie 也会带上 Secure。
+# 只有服务只监听 127.0.0.1、前面一定有 Nginx 时才能这样设置，否则访客可以伪造这两个头。
+Environment=TRUST_PROXY=true
+Environment=USER_SESSION_CLEANUP_INTERVAL_MS=600000
+Environment=GUEST_CREATION_LIMIT=0
+Environment=GUEST_CREATION_WINDOW_MS=600000
+Environment=LEADERBOARD_CACHE_TTL_MS=60000
+Environment=BOT_ROOM_ENABLED=true
+Environment=BOT_ROOM_READY_TIMEOUT_SECONDS=30
+Environment=METRICS_LOG_INTERVAL_MS=60000
+Environment=AUTH_SCRYPT_CONCURRENCY=2
+Environment=AUTH_SCRYPT_QUEUE_LIMIT=32
+Environment=LOBBY_BROADCAST_DEBOUNCE_MS=100
+Environment=MAINTENANCE_INTERVAL_MS=500
+Environment=STATIC_COMPRESSION_CACHE_BYTES=16777216
+EnvironmentFile=/etc/race/race.env
+
+# 崩溃后 3 秒自动重启
+Restart=always
+RestartSec=3
+# 停止时给服务 15 秒收尾（和 compose.yaml 的 stop_grace_period 一致）
+TimeoutStopSec=15
+
+# systemd 自动创建 /var/lib/race 并交给 User= 的用户，权限 0750
+StateDirectory=race
+StateDirectoryMode=0750
+
+# ---- 安全加固：限制这个进程能做的事 ----
+# 注意：systemd 的注释必须单独占一行，写在值后面（Key=value  # 注释）会让整行解析失败而被忽略。
+# 改完用 systemd-analyze verify /etc/systemd/system/race.service 检查，
+# 用 systemd-analyze security race 查看加固评分。
+#
+# 不能通过 setuid 等方式提权
+NoNewPrivileges=yes
+# 整个文件系统只读，只有 StateDirectory（/var/lib/race）可写
+ProtectSystem=strict
+# 看不到 /root 和 /home
+ProtectHome=yes
+# 独立的 /tmp
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+# 注意：不要加 MemoryDenyWriteExecute=yes，Node 的 V8 JIT 需要可写可执行内存，加了会起不来
+
+[Install]
+WantedBy=multi-user.target

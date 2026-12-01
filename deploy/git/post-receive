@@ -1,0 +1,100 @@
+#!/bin/bash
+# =============================================================================
+#  post-receive —— 服务器上裸仓库 /opt/race/repo.git 的钩子：git push 到 master 后自动发布
+#
+#  安装（服务器上执行，详见 deploy/README.md）：
+#    git --git-dir=/opt/race/repo.git show master:deploy/git/post-receive > /opt/race/repo.git/hooks/post-receive
+#    chmod +x /opt/race/repo.git/hooks/post-receive
+#
+#  流程：检出代码到 /opt/race/app → 依赖有变化才 npm ci → 重启 race 服务 → 检查 /healthz
+#        健康检查失败时自动切回上一个版本并重启（但服务器上 master 分支仍指向新提交，修好后再 push 即可）
+#
+#  钩子的输出会以 "remote:" 开头显示在本地终端里。为避免 Windows 终端乱码，输出用英文。
+# =============================================================================
+set -euo pipefail
+
+GIT_DIR=/opt/race/repo.git
+APP_DIR=/opt/race/app
+BRANCH=master
+SERVICE=race
+DEPLOYED_FILE=/opt/race/DEPLOYED      # 记录当前线上运行的提交
+HEALTH_URL=http://127.0.0.1:5173/healthz
+ZERO=0000000000000000000000000000000000000000
+
+# 钩子运行时 git 会设置 GIT_DIR 等变量，这里统一显式指定，避免混淆
+unset GIT_WORK_TREE GIT_INDEX_FILE
+
+checkout() {
+    local rev=$1
+    mkdir -p "$APP_DIR"
+    # 用裸仓库的索引跟踪工作区：旧版本里有、新版本里删掉的文件也会被删除；
+    # 不在 git 里的文件（node_modules）保持不动
+    git --git-dir="$GIT_DIR" --work-tree="$APP_DIR" checkout -f --detach -q "$rev"
+}
+
+install_deps_if_needed() {
+    local prev=$1 rev=$2
+    if [ ! -d "$APP_DIR/node_modules" ] || [ -z "$prev" ] ||
+        ! git --git-dir="$GIT_DIR" diff --quiet "$prev" "$rev" -- package.json package-lock.json; then
+        echo "--> npm ci (dependencies changed)"
+        (cd "$APP_DIR" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --update-notifier=false --loglevel=error)
+    else
+        echo "--> dependencies unchanged, skip npm ci"
+    fi
+}
+
+restart_and_check() {
+    if ! systemctl cat "$SERVICE" >/dev/null 2>&1; then
+        echo "--> $SERVICE.service not installed yet, skip restart"
+        return 0
+    fi
+    echo "--> systemctl restart $SERVICE"
+    systemctl restart "$SERVICE"
+    for _ in $(seq 1 15); do
+        if curl -fsS --max-time 2 "$HEALTH_URL" >/dev/null 2>&1; then
+            echo "--> health check OK"
+            return 0
+        fi
+        sleep 1
+    done
+    echo "!!! health check FAILED, recent logs:"
+    journalctl -u "$SERVICE" -n 20 --no-pager || true
+    return 1
+}
+
+deploy() {
+    local rev=$1 prev=""
+    [ -f "$DEPLOYED_FILE" ] && prev=$(cat "$DEPLOYED_FILE")
+
+    echo "--> deploying $(git --git-dir="$GIT_DIR" log -1 --format='%h %s' "$rev")"
+    checkout "$rev"
+    install_deps_if_needed "$prev" "$rev"
+
+    if restart_and_check; then
+        echo "$rev" > "$DEPLOYED_FILE"
+        echo "--> done: live version is ${rev:0:7}"
+        return 0
+    fi
+
+    if [ -n "$prev" ]; then
+        echo "!!! rolling back to ${prev:0:7}"
+        checkout "$prev"
+        install_deps_if_needed "$rev" "$prev"
+        restart_and_check || true
+    fi
+    return 1
+}
+
+# 注意：不要写成 `deploy ... || status=1`——bash 在 || 左边的函数里会忽略 set -e，
+# 中途出错也会继续往下执行。直接调用，任何一步失败钩子就以非 0 退出，本地 push 会显示出来。
+while read -r oldrev newrev ref; do
+    if [ "$ref" != "refs/heads/$BRANCH" ]; then
+        echo "--> $ref is not $BRANCH, not deploying"
+        continue
+    fi
+    if [ "$newrev" = "$ZERO" ]; then
+        echo "--> $BRANCH deleted, not deploying"
+        continue
+    fi
+    deploy "$newrev"
+done
