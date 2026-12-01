@@ -139,7 +139,7 @@ test('menu and race BGM preserve position unless a restart is requested', () => 
   const media = attachFakeMedia(audio);
 
   audio.playMenuMusic();
-  assert.match(media.src, /Rainbow%20Drift\.mp3\?v=/);
+  assert.match(media.src, /Neon%20Kart%20Groove\.mp3\?v=/);
   assert.equal(media.currentTime, 0);
   assert.equal(media.loadCalls, 1);
 

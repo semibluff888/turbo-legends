@@ -344,6 +344,50 @@ kbd {
   text-shadow: var(--ink-shadow);
 }
 
+/* Link to the author's game portal: top-left corner of the title screen only. */
+.title-games-link {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top, 0px) + 10px);
+  left: max(16px, env(safe-area-inset-left, 0px) + 10px);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 8px 11px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 26px rgba(5, 3, 18, 0.45);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-decoration: none;
+  text-shadow: var(--ink-shadow);
+  white-space: nowrap;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  animation: slidein 0.38s ease-out both;
+}
+
+.title-games-link-icon { font-size: 16px; }
+.title-games-link-arrow { color: var(--accent); font-size: 13px; }
+
+@media (hover: hover) {
+  .title-games-link:hover {
+    transform: translateY(-1px);
+    border-color: rgba(255, 210, 63, 0.75);
+    box-shadow: 0 10px 26px rgba(5, 3, 18, 0.45), 0 0 18px rgba(255, 210, 63, 0.35);
+  }
+}
+
+.title-games-link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-glow);
+}
+
 .menu-status {
   position: fixed;
   left: 50%;

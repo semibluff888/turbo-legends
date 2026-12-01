@@ -33,7 +33,7 @@ test('settings sanitize partial values and clamp volume ranges', () => {
     musicEnabled: false,
     music: 0,
     sfx: 0.35,
-    menuBgm: 'rainbow-drift',
+    menuBgm: 'neon-kart-groove',
     raceBgm: 'rainbow-kart-dash',
   });
 
@@ -55,7 +55,7 @@ test('old settings records gain the new BGM defaults', () => {
   const loaded = loadSettings(storage);
   assert.equal(loaded.master, 0.65);
   assert.equal(loaded.sfx, 0.4);
-  assert.equal(loaded.menuBgm, 'rainbow-drift');
+  assert.equal(loaded.menuBgm, 'neon-kart-groove');
   assert.equal(loaded.raceBgm, 'default');
   assert.equal(loaded.language, 'zh-CN');
 });

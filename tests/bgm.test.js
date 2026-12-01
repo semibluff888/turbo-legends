@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   BGM_ASSET_VERSION,
+  DEFAULT_MENU_BGM,
   MENU_BGM_CHOICES,
   RACE_BGM_CHOICES,
   resolveMenuBgm,
@@ -10,6 +11,13 @@ import {
   sanitizeMenuBgm,
   sanitizeRaceBgm,
 } from '../src/audio/bgm.js';
+
+test('the menu plays Neon Kart Groove by default', () => {
+  assert.equal(DEFAULT_MENU_BGM, 'neon-kart-groove');
+  assert.equal(resolveMenuBgm(undefined).id, 'neon-kart-groove');
+  // An explicit earlier choice is still honoured.
+  assert.equal(resolveMenuBgm('rainbow-drift').id, 'rainbow-drift');
+});
 
 test('default race BGM follows the selected track', () => {
   assert.equal(resolveRaceBgm('default', 'sunset-circuit').id, 'rainbow-lap-rush');
@@ -30,9 +38,9 @@ test('an explicit race BGM overrides every track', () => {
 });
 
 test('BGM preferences sanitize invalid values and expose encoded asset URLs', () => {
-  assert.equal(sanitizeMenuBgm('bad'), 'rainbow-drift');
+  assert.equal(sanitizeMenuBgm('bad'), 'neon-kart-groove');
   assert.equal(sanitizeRaceBgm('bad'), 'default');
-  assert.equal(resolveMenuBgm('bad').id, 'rainbow-drift');
+  assert.equal(resolveMenuBgm('bad').id, 'neon-kart-groove');
   const url = new URL(resolveRaceBgm('default', 'harbor-loop').url);
   assert.match(url.pathname, /Rainbow%20Kart%20Parade%20\(0\.90x\)\.mp3$/);
   assert.equal(url.searchParams.get('v'), BGM_ASSET_VERSION);

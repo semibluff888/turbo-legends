@@ -1,4 +1,4 @@
-export const DEFAULT_MENU_BGM = 'rainbow-drift';
+export const DEFAULT_MENU_BGM = 'neon-kart-groove';
 export const DEFAULT_RACE_BGM = 'default';
 export const RANDOM_BGM = 'random';
 // Increment when any bundled BGM file changes. The versioned URL lets the

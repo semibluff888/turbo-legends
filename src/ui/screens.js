@@ -19,6 +19,8 @@ import {
 
 const cssColor = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0');
 const SETTING_STEP = 0.05;
+// The author's game portal, linked from the title screen (opens in a new tab).
+export const GAMES_PORTAL_URL = 'https://games.8201128.xyz/';
 
 function fmtClock(t) {
   if (!Number.isFinite(t) || t <= 0) return '—';
@@ -192,11 +194,23 @@ export class Screens {
         </div>
       </div>
       <footer class="title-help">${this.copy.title.hint}</footer>
+      <a class="title-games-link" href="${GAMES_PORTAL_URL}" target="_blank" rel="noopener"
+        title="${this.copy.title.gamesLinkTitle}">
+        <span class="title-games-link-icon" aria-hidden="true">🎮</span>
+        <span class="title-games-link-label">${this.copy.title.gamesLink}</span>
+        <span class="title-games-link-arrow" aria-hidden="true">↗</span>
+      </a>
       <div class="menu-status" role="status" aria-live="polite" hidden></div>`;
 
     for (const node of root.querySelectorAll('.main-menu-option')) {
       this._wireOption(node, 'title');
     }
+    // The link is not a .menu-option, so arrow keys / gamepad never land on it.
+    // If it was reached with Tab, Enter must only follow the link: keep the key
+    // from also reaching the game input, which would confirm the focused menu item.
+    root.querySelector('.title-games-link')?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') event.stopPropagation();
+    });
   }
 
   _buildDifficulty() {

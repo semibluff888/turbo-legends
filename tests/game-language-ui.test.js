@@ -22,6 +22,7 @@ import {
   sanitizeLanguage,
 } from '../src/ui/copy.js';
 import { OnlineScreens } from '../src/ui/online-screens.js';
+import { GAMES_PORTAL_URL } from '../src/ui/screens.js';
 
 const mainSource = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 
@@ -83,6 +84,15 @@ test('music names remain unchanged across languages', () => {
       assert.equal(zhOptions.get(choice.value), choice.label);
       assert.equal(enOptions.get(choice.value), choice.label);
     }
+  }
+});
+
+test('the title screen links to the game portal in both languages', () => {
+  assert.equal(GAMES_PORTAL_URL, 'https://games.8201128.xyz/');
+  assert.equal(getUiCopy('zh-CN').title.gamesLink, '更多游戏');
+  assert.equal(getUiCopy('en').title.gamesLink, 'MORE GAMES');
+  for (const language of ['zh-CN', 'en']) {
+    assert.match(getUiCopy(language).title.gamesLinkTitle, /games\.8201128\.xyz/);
   }
 });
 
